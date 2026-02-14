@@ -1,0 +1,25 @@
+'use client'
+
+import { ReactNode, useState } from 'react'
+import { Sidebar } from './Sidebar'
+import { TopBar } from './TopBar'
+
+interface DashboardLayoutProps {
+  children: ReactNode
+}
+
+export function DashboardLayout({ children }: DashboardLayoutProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+
+  return (
+    <div className="flex h-screen bg-slate-50 dark:bg-slate-950">
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <TopBar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
+        <main className="flex-1 overflow-auto">
+          {children}
+        </main>
+      </div>
+    </div>
+  )
+}
