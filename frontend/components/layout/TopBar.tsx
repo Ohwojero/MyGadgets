@@ -25,16 +25,19 @@ export function TopBar({ onMenuClick }: TopBarProps) {
   const selectedBranchName = (() => {
     if (!user || user.accountType !== 'organisation') return null
 
+    // First try to get from localStorage (for branch managers/sales staff)
     const stored = localStorage.getItem('selectedBranch')
     if (stored) {
       try {
         const parsed = JSON.parse(stored)
         if (typeof parsed?.name === 'string') return parsed.name
       } catch {
-        // fall through to branch id mapping
+        // Clear invalid data and fall through
+        localStorage.removeItem('selectedBranch')
       }
     }
 
+    // Then try to get from user's assigned branch
     if (user.branchId && branchNameById[user.branchId]) {
       return branchNameById[user.branchId]
     }
@@ -42,7 +45,7 @@ export function TopBar({ onMenuClick }: TopBarProps) {
     return null
   })()
 
-  const showBranchInGreeting = user?.role === 'branch_manager' && !!selectedBranchName
+  const showBranchInGreeting = (user?.role === 'branch_manager' || user?.role === 'sales_staff') && !!selectedBranchName
   const pageSubtitle = pathname === '/inventory/accessories'
     ? 'Accessories Inventory — Manage accessories across branches'
     : null

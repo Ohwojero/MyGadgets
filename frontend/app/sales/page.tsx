@@ -67,6 +67,8 @@ function SalesContent() {
       return
     }
     const data = await api.get<any[]>('/sales')
+    console.log('Sales API response:', data)
+    console.log('First sale:', data[0])
     const mapped = data.map((sale) => {
       const createdAt = new Date(sale.createdAt ?? Date.now())
       return {
@@ -96,6 +98,7 @@ function SalesContent() {
         tax: Number(sale.tax ?? 0),
       }
     })
+    console.log('Mapped sales:', mapped[0])
     setCreatedSales(mapped)
   }
 

@@ -70,7 +70,7 @@ export default function LoginPage() {
           <div className="rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 p-3 mb-4">
             <Smartphone className="h-8 w-8 text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-foreground">InvenTech</h1>
+          <h1 className="text-3xl font-bold text-foreground">ZicGlobal</h1>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Multi-Branch Electronics Inventory Management System
           </p>
@@ -126,7 +126,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <p className="text-center text-xs text-muted-foreground">
-          © 2024 InvenTech. All rights reserved.
+          © 2024 ZicGlobal. All rights reserved.
         </p>
       </div>
       </div>

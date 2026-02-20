@@ -76,13 +76,13 @@ export function SalesForm({ onSaleCreated }: SalesFormProps) {
     const fetchStaff = async () => {
       try {
         const users = await api.get<any[]>('/users')
-        const stores = await api.get<any[]>('/stores')
         const branchUsers = user?.branchId ? users.filter(u => u.branchId === user.branchId) : users
         
-        const ownerList = users.filter(u => u.role === 'super_admin').map(u => {
-          const store = stores.find(s => s.id === u.storeId)
-          return { id: u.id, name: u.name, storeName: store?.name || 'Store' }
-        })
+        const ownerList = users.filter(u => u.role === 'super_admin').map(u => ({
+          id: u.id,
+          name: u.name,
+          storeName: 'Store'
+        }))
         const managerList = users.filter(u => u.role === 'branch_manager').map(u => ({ id: u.id, name: u.name }))
         
         setOwners(ownerList)
