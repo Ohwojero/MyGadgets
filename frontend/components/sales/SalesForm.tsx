@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ShoppingCart, Plus, X, DollarSign } from 'lucide-react'
@@ -29,6 +29,12 @@ export function SalesForm({ onSaleCreated }: SalesFormProps) {
   const { phones, accessories, recordSale, branchNameById } = useInventory()
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
+  const [selectedOwner, setSelectedOwner] = useState('')
+  const [selectedManager, setSelectedManager] = useState('')
+  const [selectedSalesStaff, setSelectedSalesStaff] = useState('')
+  const [owners, setOwners] = useState<Array<{ id: string; name: string; storeName: string }>>([])
+  const [managers, setManagers] = useState<Array<{ id: string; name: string }>>([])
+  const [salesStaff, setSalesStaff] = useState<Array<{ id: string; name: string }>>([])
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState('')
   const [itemQuantity, setItemQuantity] = useState('1')
@@ -48,13 +54,58 @@ export function SalesForm({ onSaleCreated }: SalesFormProps) {
     if (user?.branchId) return branchNameById[user.branchId] ?? null
     return null
   })()
-  const availableProducts =
-    user?.accountType === 'organisation' && user?.role === 'super_admin' && selectedBranchName
-      ? [
-          ...phones.filter((product) => product.location === selectedBranchName),
-          ...accessories.filter((item) => item.location === selectedBranchName),
+  const availableProducts = (() => {
+    if (user?.role === 'branch_manager' || user?.role === 'sales_staff') {
+      const userBranchName = user.branchId ? branchNameById[user.branchId] : null
+      if (userBranchName) {
+        return [
+          ...phones.filter((p) => p.location === userBranchName || p.branchId === user.branchId),
+          ...accessories.filter((a) => a.location === userBranchName || a.branchId === user.branchId),
         ]
-      : [...phones, ...accessories]
+      }
+      return [
+        ...phones.filter((p) => p.branchId === user.branchId),
+        ...accessories.filter((a) => a.branchId === user.branchId),
+      ]
+    }
+    return [...phones, ...accessories]
+  })()
+
+  // Fetch managers and sales staff
+  useEffect(() => {
+    const fetchStaff = async () => {
+      try {
+        const users = await api.get<any[]>('/users')
+        const stores = await api.get<any[]>('/stores')
+        const branchUsers = user?.branchId ? users.filter(u => u.branchId === user.branchId) : users
+        
+        const ownerList = users.filter(u => u.role === 'super_admin').map(u => {
+          const store = stores.find(s => s.id === u.storeId)
+          return { id: u.id, name: u.name, storeName: store?.name || 'Store' }
+        })
+        const managerList = users.filter(u => u.role === 'branch_manager').map(u => ({ id: u.id, name: u.name }))
+        
+        setOwners(ownerList)
+        setManagers(managerList)
+        setSalesStaff(branchUsers.filter(u => u.role === 'sales_staff').map(u => ({ id: u.id, name: u.name })))
+        
+        // Auto-select current user
+        if (user?.role === 'super_admin') {
+          const currentOwner = ownerList.find(o => o.id === user.id)
+          if (currentOwner) setSelectedOwner(currentOwner.id)
+        } else if (user?.role === 'branch_manager') {
+          const currentManager = managerList.find(m => m.id === user.id)
+          if (currentManager) setSelectedManager(currentManager.id)
+        } else if (user?.role === 'sales_staff') {
+          const currentStaff = branchUsers.find(s => s.id === user.id && s.role === 'sales_staff')
+          if (currentStaff) setSelectedSalesStaff(currentStaff.id)
+        }
+      } catch (error) {
+        console.error('Failed to fetch staff:', error)
+      }
+    }
+    fetchStaff()
+  }, [user])
 
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault()
@@ -89,8 +140,7 @@ export function SalesForm({ onSaleCreated }: SalesFormProps) {
   }
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.total, 0)
-  const tax = Math.round(subtotal * 0.075)
-  const total = subtotal + tax
+  const total = subtotal
 
   const removeItem = (id: string) => {
     setCartItems(cartItems.filter((item) => item.id !== id))
@@ -107,66 +157,81 @@ export function SalesForm({ onSaleCreated }: SalesFormProps) {
       return
     }
 
-    const branchId =
-      user?.accountType === 'organisation'
-        ? user?.branchId ??
-          Object.entries(branchNameById).find(([, name]) => name === selectedBranchName)?.[0]
-        : undefined
-    const payload = {
-      branchId,
-      customerName,
-      customerPhone,
-      paymentMethod,
-      status: 'completed',
-      items: cartItems.map((item) => ({
-        phoneId: item.phoneId,
-        accessoryId: item.accessoryId,
-        itemName: item.name,
-        quantity: item.quantity,
-        unitPrice: item.price,
-      })),
+    try {
+      const branchId =
+        user?.accountType === 'organisation'
+          ? user?.branchId ??
+            Object.entries(branchNameById).find(([, name]) => name === selectedBranchName)?.[0]
+          : undefined
+      const payload = {
+        branchId,
+        customerName,
+        customerPhone,
+        paymentMethod,
+        status: 'completed',
+        managerId: selectedOwner || selectedManager || undefined,
+        salesStaffId: selectedSalesStaff || undefined,
+        items: cartItems.map((item) => ({
+          phoneId: item.phoneId,
+          accessoryId: item.accessoryId,
+          itemName: item.name,
+          quantity: item.quantity,
+          unitPrice: item.price,
+        })),
+      }
+
+      const created = await api.post<any>('/sales', payload)
+
+      const now = new Date(created.createdAt ?? Date.now())
+      const managerName = selectedManager ? managers.find(m => m.id === selectedManager)?.name : null
+      const salesStaffName = selectedSalesStaff ? salesStaff.find(s => s.id === selectedSalesStaff)?.name : null
+      const newSale = {
+        id: created.id,
+        saleNumber: created.saleNumber,
+        customer: created.customerName ?? customerName,
+        phone: created.customerPhone ?? customerPhone,
+        items: created.items?.length ?? cartItems.length,
+        amount: Number(created.total ?? total),
+        paymentMethod: created.paymentMethod ?? paymentMethod,
+        date: now.toISOString().split('T')[0],
+        time: now.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' }),
+        staff: user?.name ?? 'Staff',
+        branchName: selectedBranchName ?? 'Own Store',
+        managerName,
+        salesStaffName,
+        status: created.status ?? 'completed',
+        cartItems,
+        subtotal: Number(created.subtotal ?? subtotal),
+        tax: Number(created.tax ?? tax),
+      }
+
+      onSaleCreated?.(newSale)
+
+      recordSale({
+        items: cartItems.map((item) => ({
+          phoneId: item.phoneId,
+          accessoryId: item.accessoryId,
+          quantity: item.quantity,
+        })),
+        staffName: user?.name ?? 'Staff',
+        branchName: selectedBranchName ?? 'Own Store',
+        customerName,
+        totalAmount: total,
+      })
+
+      // Reset form
+      setCustomerName('')
+      setCustomerPhone('')
+      setSelectedOwner('')
+      setSelectedManager('')
+      setSelectedSalesStaff('')
+      setCartItems([])
+      setPaymentMethod('cash')
+      alert('Sale completed successfully!')
+    } catch (error) {
+      alert('Failed to complete sale. Please try again.')
+      console.error('Sale error:', error)
     }
-
-    const created = await api.post<any>('/sales', payload)
-
-    const now = new Date(created.createdAt ?? Date.now())
-    const newSale = {
-      id: created.id,
-      saleNumber: created.saleNumber,
-      customer: created.customerName ?? customerName,
-      phone: created.customerPhone ?? customerPhone,
-      items: created.items?.length ?? cartItems.length,
-      amount: Number(created.total ?? total),
-      paymentMethod: created.paymentMethod ?? paymentMethod,
-      date: now.toISOString().split('T')[0],
-      time: now.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' }),
-      staff: user?.name ?? 'Staff',
-      branchName: selectedBranchName ?? 'Own Store',
-      status: created.status ?? 'completed',
-      cartItems,
-      subtotal: Number(created.subtotal ?? subtotal),
-      tax: Number(created.tax ?? tax),
-    }
-
-    onSaleCreated?.(newSale)
-
-    recordSale({
-      items: cartItems.map((item) => ({
-        phoneId: item.phoneId,
-        accessoryId: item.accessoryId,
-        quantity: item.quantity,
-      })),
-      staffName: user?.name ?? 'Staff',
-      branchName: selectedBranchName ?? 'Own Store',
-      customerName,
-      totalAmount: total,
-    })
-
-    // Reset form
-    setCustomerName('')
-    setCustomerPhone('')
-    setCartItems([])
-    setPaymentMethod('cash')
   }
 
   return (
@@ -258,10 +323,42 @@ export function SalesForm({ onSaleCreated }: SalesFormProps) {
         </div>
 
         <div className="rounded-lg border border-border bg-white dark:bg-card p-6">
-          <h3 className="mb-2 text-lg font-semibold text-foreground">Sold By</h3>
-          <p className="text-sm text-muted-foreground">
-            {user?.name ? `${user.name} (${user.role?.replace('_', ' ')})` : 'Current user'}
-          </p>
+          <h3 className="mb-4 text-lg font-semibold text-foreground">Staff Information</h3>
+          <div className="grid gap-4 md:grid-cols-3">
+            {user?.role === 'super_admin' && (
+              <div>
+                <label className="text-sm font-medium text-foreground">Owner</label>
+                <input
+                  type="text"
+                  value={owners.find(o => o.id === selectedOwner)?.name || user.name || ''}
+                  readOnly
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-border bg-gray-100 dark:bg-gray-800 text-foreground"
+                />
+              </div>
+            )}
+            {user?.role === 'branch_manager' && (
+              <div>
+                <label className="text-sm font-medium text-foreground">Manager</label>
+                <input
+                  type="text"
+                  value={managers.find(m => m.id === selectedManager)?.name || user.name || ''}
+                  readOnly
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-border bg-gray-100 dark:bg-gray-800 text-foreground"
+                />
+              </div>
+            )}
+            {user?.role === 'sales_staff' && (
+              <div>
+                <label className="text-sm font-medium text-foreground">Sales Staff</label>
+                <input
+                  type="text"
+                  value={salesStaff.find(s => s.id === selectedSalesStaff)?.name || user.name || ''}
+                  readOnly
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-border bg-gray-100 dark:bg-gray-800 text-foreground"
+                />
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="rounded-lg border border-border bg-white dark:bg-card p-6">
@@ -329,14 +426,6 @@ export function SalesForm({ onSaleCreated }: SalesFormProps) {
         </div>
 
         <div className="space-y-4 mb-6">
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Subtotal</span>
-            <span className="font-medium text-foreground">{formatNaira(subtotal)}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Tax (7.5%)</span>
-            <span className="font-medium text-foreground">{formatNaira(tax)}</span>
-          </div>
           <div className="border-t border-border pt-4">
             <div className="flex items-center justify-between">
               <span className="text-lg font-semibold text-foreground">Total</span>

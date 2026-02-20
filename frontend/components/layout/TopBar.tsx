@@ -2,6 +2,7 @@
 
 import { useRouter, usePathname } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
+import { useInventory } from '@/contexts/InventoryContext'
 import { RoleBadge } from '@/components/badges/RoleBadge'
 import { Button } from '@/components/ui/button'
 import { LogOut, User, Menu } from 'lucide-react'
@@ -10,16 +11,9 @@ interface TopBarProps {
   onMenuClick: () => void
 }
 
-const BRANCH_NAME_BY_ID: Record<string, string> = {
-  'branch-1': 'Main Branch',
-  'branch-2': 'West Branch',
-  'branch-3': 'South Branch',
-  'branch-4': 'North Branch',
-  'branch-5': 'East Branch',
-}
-
 export function TopBar({ onMenuClick }: TopBarProps) {
   const { user, logout } = useAuth()
+  const { branchNameById } = useInventory()
   const router = useRouter()
   const pathname = usePathname()
 
@@ -41,8 +35,8 @@ export function TopBar({ onMenuClick }: TopBarProps) {
       }
     }
 
-    if (user.branchId && BRANCH_NAME_BY_ID[user.branchId]) {
-      return BRANCH_NAME_BY_ID[user.branchId]
+    if (user.branchId && branchNameById[user.branchId]) {
+      return branchNameById[user.branchId]
     }
 
     return null

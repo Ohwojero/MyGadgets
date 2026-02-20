@@ -170,21 +170,29 @@ export function PhoneInventoryList() {
                 </div>
                 <div>
                   <label className="text-sm font-medium text-foreground block mb-1">
-                    {isOrganisationSuperAdmin ? 'Store / Branch *' : isOrganisationBranchUser ? 'Branch *' : 'Store *'}
+                    {user?.accountType === 'individual' ? 'Store *' : isOrganisationSuperAdmin ? 'Store / Branch *' : 'Branch *'}
                   </label>
-                  <select
-                    name="branchId"
-                    value={formData.branchId}
-                    onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-lg border border-border bg-white dark:bg-card text-foreground"
-                    required
-                  >
-                    {branchOptions.map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
+                  {user?.accountType === 'individual' ? (
+                    <Input
+                      value="Own Store"
+                      disabled
+                      className="bg-gray-100 dark:bg-gray-800"
+                    />
+                  ) : (
+                    <select
+                      name="branchId"
+                      value={formData.branchId}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-white dark:bg-card text-foreground"
+                      required
+                    >
+                      {branchOptions.map((branch) => (
+                        <option key={branch.id} value={branch.id}>
+                          {branch.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div>
                   <label className="text-sm font-medium text-foreground block mb-1">Color *</label>

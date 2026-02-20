@@ -1,11 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { MapPin, Plus, X } from 'lucide-react'
+import { MapPin, Plus, X, Eye, Edit, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/badges/StatusBadge'
 import { api } from '@/lib/api'
+import { useRouter } from 'next/navigation'
+import { useToast } from '@/hooks/use-toast'
 
 interface BranchItem {
   id: string
@@ -16,8 +18,11 @@ interface BranchItem {
 }
 
 export function BranchList() {
+  const router = useRouter()
+  const { toast } = useToast()
   const [branches, setBranches] = useState<BranchItem[]>([])
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editingBranch, setEditingBranch] = useState<BranchItem | null>(null)
   const [formData, setFormData] = useState({
     name: '',
     city: '',
@@ -25,9 +30,14 @@ export function BranchList() {
   })
 
   useEffect(() => {
+    fetchBranches()
+  }, [])
+
+  const fetchBranches = () => {
     api
       .get<BranchItem[]>('/branches')
       .then((data) => {
+        console.log('Fetched branches:', data)
         setBranches(
           data.map((branch) => ({
             ...branch,
@@ -35,10 +45,12 @@ export function BranchList() {
           })),
         )
       })
-      .catch(() => undefined)
-  }, [])
+      .catch((error) => {
+        console.error('Failed to fetch branches:', error)
+      })
+  }
 
-  const handleAddBranch = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
     const payload = {
@@ -48,13 +60,48 @@ export function BranchList() {
     }
     if (!payload.name) return
 
-    const created = await api.post<BranchItem>('/branches', payload)
-    setBranches((prev) => [
-      { ...created, status: 'active' },
-      ...prev,
-    ])
+    try {
+      if (editingBranch) {
+        await api.patch(`/branches/${editingBranch.id}`, payload)
+        toast({ title: 'Branch updated successfully' })
+      } else {
+        await api.post<BranchItem>('/branches', payload)
+        toast({ title: 'Branch created successfully' })
+      }
+      fetchBranches()
+      setFormData({ name: '', city: '', address: '' })
+      setIsModalOpen(false)
+      setEditingBranch(null)
+    } catch (error) {
+      toast({ title: 'Error', description: 'Operation failed', variant: 'destructive' })
+    }
+  }
+
+  const handleEdit = (branch: BranchItem) => {
+    setEditingBranch(branch)
+    setFormData({
+      name: branch.name,
+      city: branch.city || '',
+      address: branch.address || '',
+    })
+    setIsModalOpen(true)
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this branch? This cannot be undone.')) return
+    try {
+      await api.del(`/branches/${id}`)
+      toast({ title: 'Branch deleted successfully' })
+      fetchBranches()
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to delete branch', variant: 'destructive' })
+    }
+  }
+
+  const openAddModal = () => {
+    setEditingBranch(null)
     setFormData({ name: '', city: '', address: '' })
-    setIsModalOpen(false)
+    setIsModalOpen(true)
   }
 
   return (
@@ -63,16 +110,19 @@ export function BranchList() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-card rounded-lg max-w-md w-full p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-foreground">Add New Branch</h3>
+              <h3 className="text-lg font-semibold text-foreground">{editingBranch ? 'Edit Branch' : 'Add New Branch'}</h3>
               <button
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => {
+                  setIsModalOpen(false)
+                  setEditingBranch(null)
+                }}
                 className="text-muted-foreground hover:text-foreground"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleAddBranch} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="text-sm font-medium text-foreground block mb-1">Branch Name</label>
                 <Input
@@ -103,13 +153,16 @@ export function BranchList() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={() => {
+                    setIsModalOpen(false)
+                    setEditingBranch(null)
+                  }}
                   className="flex-1"
                 >
                   Cancel
                 </Button>
                 <Button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700">
-                  Create Branch
+                  {editingBranch ? 'Update Branch' : 'Create Branch'}
                 </Button>
               </div>
             </form>
@@ -119,7 +172,7 @@ export function BranchList() {
 
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold text-foreground">All Branches ({branches.length})</h2>
-        <Button onClick={() => setIsModalOpen(true)} className="gap-2 bg-blue-600 hover:bg-blue-700">
+        <Button onClick={openAddModal} className="gap-2 bg-blue-600 hover:bg-blue-700">
           <Plus size={18} />
           <span>Add New Branch</span>
         </Button>
@@ -141,7 +194,31 @@ export function BranchList() {
               </div>
               <StatusBadge status={branch.status} size="sm" />
             </div>
-            <p className="text-sm text-muted-foreground">{branch.address || 'No address provided'}</p>
+            <p className="text-sm text-muted-foreground mb-4">{branch.address || 'No address provided'}</p>
+            <div className="flex gap-2">
+              <Button 
+                onClick={() => router.push(`/branches/${branch.id}`)}
+                variant="outline" 
+                className="flex-1 gap-2"
+              >
+                <Eye size={16} />
+                View
+              </Button>
+              <Button 
+                onClick={() => handleEdit(branch)}
+                variant="outline" 
+                className="gap-2"
+              >
+                <Edit size={16} />
+              </Button>
+              <Button 
+                onClick={() => handleDelete(branch.id)}
+                variant="outline" 
+                className="gap-2 text-red-600 hover:text-red-700"
+              >
+                <Trash2 size={16} />
+              </Button>
+            </div>
           </div>
         ))}
       </div>

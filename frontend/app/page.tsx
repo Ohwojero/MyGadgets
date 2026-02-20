@@ -1,22 +1,18 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Smartphone, Zap, Building2, X, ArrowRight, Check } from 'lucide-react'
+import { ShoppingCart, ArrowRight, Building2, Zap } from 'lucide-react'
 import Link from 'next/link'
+import { api } from '@/lib/api'
 
 export default function Home() {
   const router = useRouter()
-  const { isAuthenticated } = useAuth()
-  const [isSignupModalOpen, setIsSignupModalOpen] = useState(false)
-  const [signupStep, setSignupStep] = useState<'account-type' | 'details'>('account-type')
+  const [step, setStep] = useState<'account-type' | 'details'>('account-type')
   const [accountType, setAccountType] = useState<'individual' | 'organisation' | null>(null)
-  const [hasSignedUp, setHasSignedUp] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
     businessName: '',
     email: '',
@@ -25,288 +21,275 @@ export default function Home() {
     ownerName: '',
   })
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      router.push('/dashboard')
-    }
-  }, [isAuthenticated, router])
-
   const handleSelectAccountType = (type: 'individual' | 'organisation') => {
     setAccountType(type)
-    setSignupStep('details')
+    setStep('details')
   }
 
   const handleBackToType = () => {
-    setSignupStep('account-type')
+    setStep('account-type')
     setAccountType(null)
   }
 
-  const handleSignup = (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
 
     if (formData.password !== formData.confirmPassword) {
-      alert('Passwords do not match')
+      alert('❌ Passwords do not match')
       return
     }
 
-    // Simulate signup success
-    alert('Account created successfully!')
-    setHasSignedUp(true)
-    setIsSignupModalOpen(false)
-    setSignupStep('account-type')
-    setAccountType(null)
-    setFormData({
-      businessName: '',
-      email: '',
-      password: '',
-      confirmPassword: '',
-      ownerName: '',
-    })
-  }
+    setLoading(true)
 
-  const openSignupModal = () => {
-    setHasSignedUp(false)
-    setIsSignupModalOpen(true)
-    setSignupStep('account-type')
-    setAccountType(null)
+    const payload = {
+      email: formData.email,
+      name: accountType === 'individual' ? formData.ownerName : formData.businessName,
+      password: formData.password,
+      role: 'super_admin',
+      accountType: accountType === 'individual' ? 'individual' : 'organisation',
+      storeName: accountType === 'individual' ? formData.ownerName : formData.businessName,
+    }
+
+    try {
+      await api.post('/auth/register', payload)
+      alert('✅ Account created successfully!')
+      router.push('/login')
+    } catch (error: any) {
+      alert('❌ ' + (error?.message || 'Failed to create account'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center px-4 py-12">
-      {/* Sign Up Modal */}
-      {isSignupModalOpen && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-card rounded-lg max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-foreground">
-                {signupStep === 'account-type' ? 'Create Your Account' : `Create ${accountType === 'individual' ? 'Individual' : 'Organisation'} Account`}
-              </h2>
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+      {/* Navigation */}
+      <nav className="sticky top-0 z-50 border-b border-border bg-white/80 dark:bg-card/80 backdrop-blur">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2 hover:opacity-80">
+            <div className="rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 p-2">
+              <ShoppingCart className="h-5 w-5 text-white" />
+            </div>
+            <h1 className="text-xl font-bold text-foreground">InvenTech</h1>
+          </Link>
+          <Link href="/login">
+            <Button variant="outline">Sign In</Button>
+          </Link>
+        </div>
+      </nav>
+
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        {step === 'account-type' ? (
+          <div className="space-y-8">
+            <div className="text-center">
+              <h2 className="text-3xl font-bold text-foreground mb-2">Create Your Account</h2>
+              <p className="text-muted-foreground">Choose the account type that fits your business</p>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-6">
+              {/* Individual Plan Card */}
               <button
-                onClick={() => setIsSignupModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground"
+                onClick={() => handleSelectAccountType('individual')}
+                className="rounded-xl border-2 border-orange-500 p-8 text-left hover:border-orange-600 hover:shadow-xl hover:shadow-orange-500/20 transition-all bg-gradient-to-br from-orange-50 to-white dark:from-orange-950/20 dark:to-card group relative overflow-hidden"
               >
-                <X size={24} />
+                <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/10 rounded-full -mr-16 -mt-16"></div>
+                <div className="flex items-center gap-3 mb-4 relative">
+                  <div className="p-3 bg-orange-100 dark:bg-orange-950 rounded-lg">
+                    <Zap className="h-6 w-6 text-orange-500" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-foreground">Individual</h3>
+                </div>
+                <p className="text-muted-foreground mb-6 relative">Perfect for single shop owners</p>
+                <ul className="space-y-3 mb-8 text-sm relative">
+                  <li className="flex items-center gap-2 text-foreground">
+                    <div className="flex-shrink-0 w-5 h-5 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-green-600" />
+                    </div>
+                    <span>Single Location</span>
+                  </li>
+                  <li className="flex items-center gap-2 text-foreground">
+                    <div className="flex-shrink-0 w-5 h-5 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-green-600" />
+                    </div>
+                    <span>Owner + Staff</span>
+                  </li>
+                  <li className="flex items-center gap-2 text-foreground">
+                    <div className="flex-shrink-0 w-5 h-5 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-green-600" />
+                    </div>
+                    <span>Sales & Inventory</span>
+                  </li>
+                  <li className="flex items-center gap-2 text-foreground">
+                    <div className="flex-shrink-0 w-5 h-5 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-green-600" />
+                    </div>
+                    <span className="font-semibold text-orange-600">₦2,999/month</span>
+                  </li>
+                </ul>
+                <div className="flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-orange-100 dark:bg-orange-950/40 text-orange-600 font-semibold group-hover:gap-3 transition-all relative">
+                  <span>Get Started</span>
+                  <ArrowRight className="h-5 w-5" />
+                </div>
+              </button>
+
+              {/* Organisation Plan Card */}
+              <button
+                onClick={() => handleSelectAccountType('organisation')}
+                className="rounded-xl border-2 border-blue-500 p-8 text-left hover:border-blue-600 hover:shadow-xl hover:shadow-blue-500/20 transition-all bg-gradient-to-br from-blue-50 to-white dark:from-blue-950/20 dark:to-card group relative overflow-hidden"
+              >
+                <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full -mr-16 -mt-16"></div>
+                <div className="absolute top-2 right-2 bg-gradient-to-r from-blue-600 to-blue-500 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg">
+                  Most Popular
+                </div>
+                <div className="flex items-center gap-3 mb-4 relative">
+                  <div className="p-3 bg-blue-100 dark:bg-blue-950 rounded-lg">
+                    <Building2 className="h-6 w-6 text-blue-600" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-foreground">Organisation</h3>
+                </div>
+                <p className="text-muted-foreground mb-6 relative">For multi-branch businesses</p>
+                <ul className="space-y-3 mb-8 text-sm relative">
+                  <li className="flex items-center gap-2 text-foreground">
+                    <div className="flex-shrink-0 w-5 h-5 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-green-600" />
+                    </div>
+                    <span>Multiple Branches</span>
+                  </li>
+                  <li className="flex items-center gap-2 text-foreground">
+                    <div className="flex-shrink-0 w-5 h-5 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-green-600" />
+                    </div>
+                    <span>Full Role System</span>
+                  </li>
+                  <li className="flex items-center gap-2 text-foreground">
+                    <div className="flex-shrink-0 w-5 h-5 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-green-600" />
+                    </div>
+                    <span>Stock Transfers</span>
+                  </li>
+                  <li className="flex items-center gap-2 text-foreground">
+                    <div className="flex-shrink-0 w-5 h-5 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-green-600" />
+                    </div>
+                    <span className="font-semibold text-blue-600">₦9,999/month</span>
+                  </li>
+                </ul>
+                <div className="flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-blue-100 dark:bg-blue-950/40 text-blue-600 font-semibold group-hover:gap-3 transition-all relative">
+                  <span>Get Started</span>
+                  <ArrowRight className="h-5 w-5" />
+                </div>
               </button>
             </div>
 
-            {signupStep === 'account-type' ? (
-              <>
-                <p className="text-center text-muted-foreground mb-6">Choose the account type that fits your business</p>
-                <div className="grid md:grid-cols-2 gap-4">
-                  {/* Individual Card */}
-                  <button
-                    onClick={() => handleSelectAccountType('individual')}
-                    className="border-2 border-border rounded-lg p-4 hover:border-orange-500 hover:shadow-lg transition-all text-left bg-white dark:bg-card"
-                  >
-                    <div className="flex items-center gap-2 mb-2">
-                      <Zap className="h-6 w-6 text-orange-500" />
-                      <h3 className="text-lg font-bold text-foreground">Individual</h3>
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-3">Perfect for single shop owners</p>
-                    <ul className="space-y-1 text-sm mb-3">
-                      <li className="flex items-center gap-1 text-foreground">
-                        <Check className="h-3 w-3 text-green-600" /> Single Location
-                      </li>
-                      <li className="flex items-center gap-1 text-foreground">
-                        <Check className="h-3 w-3 text-green-600" /> Owner + Staff
-                      </li>
-                      <li className="flex items-center gap-1 text-foreground">
-                        <Check className="h-3 w-3 text-green-600" /> Sales & Inventory
-                      </li>
-                    </ul>
-                    <p className="text-sm font-bold text-orange-600">₦2,999/month</p>
-                  </button>
-
-                  {/* Organisation Card */}
-                  <button
-                    onClick={() => handleSelectAccountType('organisation')}
-                    className="border-2 border-border rounded-lg p-4 hover:border-blue-500 hover:shadow-lg transition-all text-left bg-white dark:bg-card relative"
-                  >
-                    <div className="absolute top-3 right-3 bg-blue-600 text-white px-2 py-0.5 rounded-full text-xs font-semibold">Popular</div>
-                    <div className="flex items-center gap-2 mb-2">
-                      <Building2 className="h-6 w-6 text-blue-600" />
-                      <h3 className="text-lg font-bold text-foreground">Organisation</h3>
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-3">For multi-branch businesses</p>
-                    <ul className="space-y-1 text-sm mb-3">
-                      <li className="flex items-center gap-1 text-foreground">
-                        <Check className="h-3 w-3 text-green-600" /> Multiple Branches
-                      </li>
-                      <li className="flex items-center gap-1 text-foreground">
-                        <Check className="h-3 w-3 text-green-600" /> Full Role System
-                      </li>
-                      <li className="flex items-center gap-1 text-foreground">
-                        <Check className="h-3 w-3 text-green-600" /> Stock Transfers
-                      </li>
-                    </ul>
-                    <p className="text-sm font-bold text-blue-600">₦9,999/month</p>
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleBackToType}
-                  className="mb-4"
-                >
-                  ← Back to Plan Selection
-                </Button>
-                <p className="text-muted-foreground mb-4">Fill in your details to get started</p>
-
-                <form onSubmit={handleSignup} className="space-y-4">
-                  <div>
-                    <Label className="text-sm font-semibold text-foreground block mb-1">
-                      {accountType === 'individual' ? 'Shop Owner Name' : 'Business Name'}
-                    </Label>
-                    <Input
-                      placeholder={accountType === 'individual' ? 'Your name' : 'Your business name'}
-                      value={accountType === 'individual' ? formData.ownerName : formData.businessName}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          [accountType === 'individual' ? 'ownerName' : 'businessName']: e.target.value,
-                        })
-                      }
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <Label className="text-sm font-semibold text-foreground block mb-1">Email Address</Label>
-                    <Input
-                      type="email"
-                      placeholder="your@email.com"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <Label className="text-sm font-semibold text-foreground block mb-1">Password</Label>
-                    <Input
-                      type="password"
-                      placeholder="Enter a strong password"
-                      value={formData.password}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <Label className="text-sm font-semibold text-foreground block mb-1">Confirm Password</Label>
-                    <Input
-                      type="password"
-                      placeholder="Confirm your password"
-                      value={formData.confirmPassword}
-                      onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                      required
-                    />
-                  </div>
-
-                  <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white gap-2">
-                    Create Account
-                    <ArrowRight size={16} />
-                  </Button>
-                </form>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      <div className="max-w-4xl w-full">
-        {/* Header with Logo */}
-        <div className="flex items-center justify-between mb-12">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-blue-600 rounded-lg">
-              <Smartphone className="h-6 w-6 text-white" />
+            <div className="text-center">
+              <p className="text-muted-foreground">
+                Already have an account?{' '}
+                <Link href="/login" className="text-blue-600 hover:underline font-semibold">
+                  Sign In
+                </Link>
+              </p>
             </div>
-            <h1 className="text-2xl font-bold text-foreground">InvenTech</h1>
           </div>
-          <Button variant="outline" onClick={openSignupModal}>
-            Sign Up
-          </Button>
-        </div>
+        ) : (
+          <div className="space-y-8">
+            <div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBackToType}
+                className="mb-6"
+              >
+                ← Back to Plan Selection
+              </Button>
+              <h2 className="text-3xl font-bold text-foreground mb-2">
+                Create {accountType === 'individual' ? 'Individual' : 'Organisation'} Account
+              </h2>
+              <p className="text-muted-foreground">Fill in your details to get started</p>
+            </div>
 
-        {/* Main Content */}
-        <div className="text-center mb-12">
-          <h2 className="text-4xl md:text-5xl font-bold text-foreground mb-4">Inventory Management Made Simple</h2>
-          <p className="text-xl text-muted-foreground mb-8">Start managing your electronics inventory efficiently today</p>
-          <Button
-            onClick={hasSignedUp ? () => router.push('/login') : openSignupModal}
-            size="lg"
-            className="bg-blue-600 hover:bg-blue-700 text-white"
-          >
-            {hasSignedUp ? 'Login' : 'Get Started'}
-          </Button>
-        </div>
-
-        {/* Cards Section */}
-        <div className="grid md:grid-cols-2 gap-6">
-          {/* Individual Card */}
-          <div className="border-2 border-border rounded-lg p-6 hover:shadow-lg transition-shadow">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 bg-orange-100 dark:bg-orange-950 rounded-lg">
-                <Zap className="h-6 w-6 text-orange-600" />
+            <form onSubmit={handleSignup} className="space-y-6 bg-white dark:bg-card rounded-lg p-8 border border-border">
+              <div>
+                <label className="text-sm font-semibold text-foreground block mb-2">
+                  {accountType === 'individual' ? 'Shop Owner Name' : 'Business Name'}
+                </label>
+                <Input
+                  placeholder={accountType === 'individual' ? 'Your name' : 'Your business name'}
+                  value={accountType === 'individual' ? formData.ownerName : formData.businessName}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      [accountType === 'individual' ? 'ownerName' : 'businessName']: e.target.value,
+                    })
+                  }
+                  required
+                />
               </div>
-              <h3 className="text-xl font-bold text-foreground">Individual</h3>
-            </div>
-            <p className="text-sm text-muted-foreground mb-4">Perfect for single shop owners</p>
-            <ul className="space-y-2 mb-6">
-              <li className="flex items-center gap-2 text-sm text-foreground">
-                <span className="text-green-600">✓</span> Single Location
-              </li>
-              <li className="flex items-center gap-2 text-sm text-foreground">
-                <span className="text-green-600">✓</span> Owner + Staff
-              </li>
-              <li className="flex items-center gap-2 text-sm text-foreground">
-                <span className="text-green-600">✓</span> Sales & Inventory
-              </li>
-            </ul>
-            <p className="text-lg font-bold text-orange-600 mb-4">₦2,999/month</p>
-            <Button
-              onClick={openSignupModal}
-              variant="outline"
-              className="w-full border-orange-600 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20"
-            >
-              {hasSignedUp ? 'Login →' : 'Create Account →'}
-            </Button>
-          </div>
 
-          {/* Organisation Card */}
-          <div className="border-2 border-blue-400 rounded-lg p-6 hover:shadow-lg transition-shadow relative">
-            <div className="absolute top-4 right-4 bg-blue-600 text-white px-3 py-1 rounded-full text-xs font-semibold">Most Popular</div>
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 bg-blue-100 dark:bg-blue-950 rounded-lg">
-                <Building2 className="h-6 w-6 text-blue-600" />
+              <div>
+                <label className="text-sm font-semibold text-foreground block mb-2">Email Address</label>
+                <Input
+                  type="email"
+                  placeholder="your@email.com"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  required
+                />
               </div>
-              <h3 className="text-xl font-bold text-foreground">Organisation</h3>
+
+              <div>
+                <label className="text-sm font-semibold text-foreground block mb-2">Password</label>
+                <Input
+                  type="password"
+                  placeholder="Enter a strong password"
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-semibold text-foreground block mb-2">Confirm Password</label>
+                <Input
+                  type="password"
+                  placeholder="Confirm your password"
+                  value={formData.confirmPassword}
+                  onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                  required
+                />
+              </div>
+
+              <Button type="submit" disabled={loading} className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white gap-2">
+                {loading ? 'Creating Account...' : 'Create Account'}
+                <ArrowRight size={18} />
+              </Button>
+
+              <p className="text-sm text-muted-foreground text-center">
+                By creating an account, you agree to our Terms of Service and Privacy Policy
+              </p>
+            </form>
+
+            <div className="text-center text-muted-foreground">
+              Already have an account?{' '}
+              <Link href="/login" className="text-blue-600 hover:underline font-semibold">
+                Sign In
+              </Link>
             </div>
-            <p className="text-sm text-muted-foreground mb-4">For multi-branch businesses</p>
-            <ul className="space-y-2 mb-6">
-              <li className="flex items-center gap-2 text-sm text-foreground">
-                <span className="text-green-600">✓</span> Multiple Branches
-              </li>
-              <li className="flex items-center gap-2 text-sm text-foreground">
-                <span className="text-green-600">✓</span> Full Role System
-              </li>
-              <li className="flex items-center gap-2 text-sm text-foreground">
-                <span className="text-green-600">✓</span> Stock Transfers
-              </li>
-            </ul>
-            <p className="text-lg font-bold text-blue-600 mb-4">₦9,999/month</p>
-            <Button
-              onClick={openSignupModal}
-              className="w-full bg-blue-600 hover:bg-blue-700"
-            >
-              {hasSignedUp ? 'Login →' : 'Create Account →'}
-            </Button>
           </div>
-        </div>
+        )}
       </div>
     </div>
+  )
+}
+
+function Check({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+    </svg>
   )
 }

@@ -41,6 +41,12 @@ const menuItems: MenuItem[] = [
     roles: ['platform_owner'],
   },
   {
+    label: 'Accounts',
+    href: '/accounts',
+    icon: Users,
+    roles: ['platform_owner'],
+  },
+  {
     label: 'Branches',
     href: '/branches',
     icon: Package,
@@ -129,13 +135,23 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         isOpen ? 'translate-x-0' : '-translate-x-full'
       )}
     >
-      <div className="hidden md:flex h-20 items-center border-b border-sidebar-border px-6">
+      <div className="hidden md:flex h-20 flex-col items-start justify-center border-b border-sidebar-border px-6 gap-2">
         <div className="flex items-center gap-2">
           <div className="rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 p-2">
             <Smartphone className="h-5 w-5 text-white" />
           </div>
           <h1 className="text-lg font-bold text-sidebar-foreground">InvenTech</h1>
         </div>
+        {user && user.role !== 'platform_owner' && (
+          <div className={cn(
+            "px-2.5 py-1 rounded-full text-xs font-semibold ml-9",
+            user.accountType === 'individual' 
+              ? "bg-orange-100 dark:bg-orange-950/40 text-orange-600"
+              : "bg-blue-100 dark:bg-blue-950/40 text-blue-600"
+          )}>
+            {user.accountType === 'individual' ? 'Individual' : 'Organisation'}
+          </div>
+        )}
       </div>
 
       <nav className="space-y-1 px-3 py-4 md:py-6">

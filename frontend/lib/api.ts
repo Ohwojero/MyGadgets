@@ -1,5 +1,5 @@
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000/api'
+  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000/api'
 
 const ACCESS_TOKEN_KEY = 'auth_access_token'
 const REFRESH_TOKEN_KEY = 'auth_refresh_token'
@@ -78,4 +78,35 @@ export const api = {
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PATCH', body: body ? JSON.stringify(body) : undefined }),
   del: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
+}
+
+export interface MonthlyPerformance {
+  month: string
+  revenue: number
+  expenses: number
+  profit: number
+  transactions: number
+}
+
+export interface ShopPerformance {
+  name: string
+  revenue: number
+  growth: number
+  orders: number
+  rating: number
+}
+
+export interface PlatformAnalytics {
+  monthlyPerformance: MonthlyPerformance[]
+  shopPerformance: ShopPerformance[]
+  totalRevenue: number
+  totalProfit: number
+  totalTransactions: number
+  avgOrderValue: number
+}
+
+export const analyticsApi = {
+  getPlatformAnalytics: async (): Promise<PlatformAnalytics> => {
+    return api.get<PlatformAnalytics>('/analytics/platform')
+  },
 }

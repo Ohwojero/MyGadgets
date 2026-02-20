@@ -34,6 +34,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setTokens(response.accessToken, response.refreshToken)
     setUser(response.user)
     localStorage.setItem('auth_user', JSON.stringify(response.user))
+    
+    // Check if this account was recently reactivated
+    if (localStorage.getItem(`reactivated_${email}`)) {
+      localStorage.setItem('account_reactivated', 'true')
+      localStorage.removeItem(`reactivated_${email}`)
+    }
+    
     setLoading(false)
   }
 
@@ -55,7 +62,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isAuthenticated: user !== null,
   }
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 export function useAuth() {

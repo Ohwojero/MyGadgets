@@ -79,8 +79,10 @@ function SalesContent() {
         paymentMethod: sale.paymentMethod,
         date: createdAt.toISOString().split('T')[0],
         time: createdAt.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' }),
-        staff: user.name ?? 'Staff',
+        staff: sale.createdByUser?.name ?? user.name ?? 'Staff',
         branchName: sale.branchId ? branchNameById[sale.branchId] ?? 'Own Store' : 'Own Store',
+        managerName: sale.managerName || null,
+        salesStaffName: sale.salesStaffName || null,
         status: sale.status ?? 'completed',
         cartItems: sale.items?.map((item: any) => ({
           name: item.itemName,
@@ -103,7 +105,9 @@ function SalesContent() {
 
   const visibleSales = useMemo(() => {
     if (!user) return createdSales
-    if (user.role === 'super_admin' || user.role === 'platform_owner') return createdSales
+    if (user.role === 'super_admin' || user.role === 'platform_owner' || user.role === 'branch_manager') {
+      return createdSales
+    }
     if (user.role === 'sales_staff') {
       const staffName = user.name?.trim()
       if (!staffName) return []
@@ -113,10 +117,8 @@ function SalesContent() {
           : sale.staff === staffName
       )
     }
-    if (!activeBranchName) return createdSales
-
-    return createdSales.filter((sale) => sale.branchName === activeBranchName)
-  }, [activeBranchName, createdSales, user])
+    return createdSales
+  }, [createdSales, user])
 
   const handleSaleCreated = (saleData: CreatedSale) => {
     setCreatedSales((prev) => [saleData, ...prev])

@@ -6,11 +6,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ShoppingCart, ArrowRight, Building2, Zap } from 'lucide-react'
 import Link from 'next/link'
+import { api } from '@/lib/api'
 
 export default function SignupPage() {
   const router = useRouter()
   const [step, setStep] = useState<'account-type' | 'details'>('account-type')
   const [accountType, setAccountType] = useState<'individual' | 'organisation' | null>(null)
+  const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
     businessName: '',
     email: '',
@@ -29,16 +31,44 @@ export default function SignupPage() {
     setAccountType(null)
   }
 
-  const handleSignup = (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
+    
+    alert('Form submitted - check console')
+    console.log('=== FORM SUBMITTED ===')
+    console.log('Account Type:', accountType)
+    console.log('Form Data:', formData)
 
     if (formData.password !== formData.confirmPassword) {
-      alert('Passwords do not match')
+      alert('❌ Passwords do not match')
       return
     }
 
-    alert('Account created successfully! Redirecting to login...')
-    router.push('/login')
+    setLoading(true)
+
+    const payload = {
+      email: formData.email,
+      name: accountType === 'individual' ? formData.ownerName : formData.businessName,
+      password: formData.password,
+      role: 'super_admin',
+      accountType: accountType === 'individual' ? 'individual' : 'organisation',
+      storeName: accountType === 'individual' ? formData.ownerName : formData.businessName,
+    }
+    
+    console.log('Payload:', payload)
+    console.log('Making request to:', 'http://localhost:4000/api/auth/register')
+
+    try {
+      const response = await api.post('/auth/register', payload)
+      console.log('Response:', response)
+      alert('✅ Account created successfully!')
+      router.push('/login')
+    } catch (error: any) {
+      console.error('Error:', error)
+      alert('❌ ' + (error?.message || 'Failed to create account'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -213,8 +243,16 @@ export default function SignupPage() {
                 />
               </div>
 
-              <Button type="submit" className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white gap-2">
-                Create Account
+              <Button 
+                type="submit" 
+                disabled={loading} 
+                className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white gap-2"
+                onClick={(e) => {
+                  console.log('Button clicked!')
+                  alert('Button clicked!')
+                }}
+              >
+                {loading ? 'Creating Account...' : 'Create Account'}
                 <ArrowRight size={18} />
               </Button>
 

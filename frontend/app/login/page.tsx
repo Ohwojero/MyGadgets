@@ -1,14 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { BranchSelector } from '@/components/BranchSelector'
-import { IndividualLoginModal } from '@/components/IndividualLoginModal'
 import { Smartphone, AlertCircle } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useToast } from '@/hooks/use-toast'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -16,10 +16,10 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showBranchSelector, setShowBranchSelector] = useState(false)
-  const [showIndividualModal, setShowIndividualModal] = useState(false)
   const [branches, setBranches] = useState<Array<{ id: string; name: string; city: string; staff: number }>>([])
   const router = useRouter()
-  const { login, user } = useAuth()
+  const { login } = useAuth()
+  const { toast } = useToast()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -29,6 +29,17 @@ export default function LoginPage() {
     try {
       await login(email, password)
       const responseUser = JSON.parse(localStorage.getItem('auth_user') || 'null')
+      
+      // Check if account was recently activated
+      const wasRecentlyActivated = localStorage.getItem('account_reactivated')
+      if (wasRecentlyActivated) {
+        localStorage.removeItem('account_reactivated')
+        toast({
+          title: 'Welcome back!',
+          description: 'Your account has been reactivated.',
+        })
+      }
+      
       if (responseUser && (responseUser.role === 'branch_manager' || responseUser.role === 'sales_staff') && !responseUser.branchId) {
         const data = await api.get<Array<{ id: string; name: string; city?: string }>>('/branches')
         setBranches(data.map((branch) => ({ ...branch, city: branch.city ?? '', staff: 0 })))
@@ -52,7 +63,6 @@ export default function LoginPage() {
   return (
     <>
       <BranchSelector isOpen={showBranchSelector} onSelectBranch={handleBranchSelect} branches={branches} />
-      <IndividualLoginModal isOpen={showIndividualModal} onClose={() => setShowIndividualModal(false)} />
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 px-4">
       <div className="w-full max-w-md space-y-8">
         {/* Logo */}
@@ -112,42 +122,6 @@ export default function LoginPage() {
               {loading ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
-
-          {/* Demo Credentials */}
-          <div className="mt-6 border-t border-border pt-6">
-            <p className="mb-3 text-xs font-semibold text-muted-foreground uppercase">Demo Credentials</p>
-            <div className="space-y-2 text-xs">
-              <div className="rounded bg-gray-50 dark:bg-black/30 p-2">
-                <p className="font-medium text-foreground">Super Admin</p>
-                <p className="text-muted-foreground">admin@test.com / admin123</p>
-              </div>
-              <div className="rounded bg-gray-50 dark:bg-black/30 p-2">
-                <p className="font-medium text-foreground">Branch Manager</p>
-                <p className="text-muted-foreground">manager@test.com / manager123</p>
-              </div>
-              <div className="rounded bg-gray-50 dark:bg-black/30 p-2">
-                <p className="font-medium text-foreground">Sales Staff</p>
-                <p className="text-muted-foreground">sales@test.com / sales123</p>
-              </div>
-              <div className="rounded bg-gray-50 dark:bg-black/30 p-2">
-                <p className="font-medium text-foreground">Technician</p>
-                <p className="text-muted-foreground">technician@test.com / tech123</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Individual Account Login Link */}
-        <div className="text-center">
-          <p className="text-sm text-muted-foreground mb-2">Individual Account User?</p>
-          <Button
-            type="button"
-            onClick={() => setShowIndividualModal(true)}
-            variant="outline"
-            className="w-full border-orange-600 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20"
-          >
-            Login as Shop Staff/Manager
-          </Button>
         </div>
 
         {/* Footer */}

@@ -13,6 +13,7 @@ export interface User {
   storeId?: string
   branchId?: string | null
   storeOwnerId?: string
+  isActive?: boolean
   createdAt?: string | Date
   updatedAt?: string | Date
 }

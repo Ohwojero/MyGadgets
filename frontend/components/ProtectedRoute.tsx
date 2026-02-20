@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { DashboardLayout } from './layout/DashboardLayout'
+import { SuspendedAccountModal } from './SuspendedAccountModal'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
@@ -46,5 +47,10 @@ export function ProtectedRoute({
     return null
   }
 
-  return <DashboardLayout>{children}</DashboardLayout>
+  return (
+    <DashboardLayout>
+      {children}
+      {user && user.role !== 'platform_owner' && !user.isActive && <SuspendedAccountModal />}
+    </DashboardLayout>
+  )
 }
